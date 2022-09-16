@@ -12,8 +12,16 @@ struct kobject *touchpanel_kobj;
 		return sysfs_create_file(touchpanel_kobj, &kattr.attr);        \
 	}
 
+#define TS_ENABLE_NOTIFY(type)                                                 \
+	void tp_common_notify_##type(void)                                     \
+	{                                                                      \
+		sysfs_notify(touchpanel_kobj, NULL, __stringify(type));        \
+	}
+
 TS_ENABLE_FOPS(double_tap)
 TS_ENABLE_FOPS(fod_status)
+TS_ENABLE_FOPS(fp_state)
+TS_ENABLE_NOTIFY(fp_state)
 TS_ENABLE_FOPS(pen)
 
 static int __init tp_common_init(void)
