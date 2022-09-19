@@ -1957,6 +1957,7 @@ int goodix_ts_fb_notifier_callback(struct notifier_block *self,
 			ts_info("touchpanel suspend by %s",
 				blank == MSM_DRM_BLANK_POWERDOWN ? "blank" :
 								   "doze");
+			core_data->aod_status = 1;
 			queue_work(core_data->event_wq,
 				   &core_data->suspend_work);
 		} else if (event == MSM_DRM_EVENT_BLANK &&
@@ -1965,6 +1966,7 @@ int goodix_ts_fb_notifier_callback(struct notifier_block *self,
 			ts_info("core_data->suspend_stat = %d\n",
 				atomic_read(&core_data->suspend_stat));
 			ts_info("touchpanel resume");
+			core_data->aod_status = 0;
 			queue_work(core_data->event_wq,
 				   &core_data->resume_work);
 		}
