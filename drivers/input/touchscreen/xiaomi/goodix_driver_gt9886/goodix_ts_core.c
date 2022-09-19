@@ -764,16 +764,8 @@ static ssize_t double_tap_store(struct kobject *kobj,
 		return -EINVAL;
 
 	goodix_core_data->double_wakeup = !!val;
-	if (goodix_core_data->fod_status == -1 ||
-	    goodix_core_data->fod_status == 100)
-		goodix_core_data->gesture_enabled =
-			goodix_core_data->double_wakeup |
-			goodix_core_data->aod_status;
-	else
-		goodix_core_data->gesture_enabled =
-			goodix_core_data->double_wakeup |
-			goodix_core_data->fod_status |
-			goodix_core_data->aod_status;
+	goodix_core_data->gesture_enabled = goodix_core_data->double_wakeup ||
+					    goodix_core_data->fod_status;
 
 	return count;
 }
@@ -1345,7 +1337,7 @@ static ssize_t gtp_fod_status_store(struct kobject *kobj,
 {
 	sscanf(buf, "%u", &goodix_core_data->fod_status);
 
-	goodix_core_data->gesture_enabled = goodix_core_data->double_wakeup |
+	goodix_core_data->gesture_enabled = goodix_core_data->double_wakeup ||
 					    goodix_core_data->fod_status;
 	goodix_check_gesture_stat(!!goodix_core_data->fod_status);
 
@@ -1380,7 +1372,7 @@ static void goodix_switch_mode_work(struct work_struct *work)
 	if (value >= INPUT_EVENT_WAKUP_MODE_OFF &&
 	    value <= INPUT_EVENT_WAKUP_MODE_ON) {
 		info->double_wakeup = value - INPUT_EVENT_WAKUP_MODE_OFF;
-		info->gesture_enabled = info->double_wakeup | info->fod_status;
+		info->gesture_enabled = info->double_wakeup || info->fod_status;
 		/*goodix_gesture_enable(!!info->gesture_enabled);*/
 #ifdef CONFIG_GOODIX_HWINFO
 		snprintf(ch, sizeof(ch), "%s",
