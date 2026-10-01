@@ -4643,6 +4643,8 @@ int dsi_panel_set_lp1(struct dsi_panel *panel)
 	if (rc)
 		pr_err("[%s] unable to enable doze mode, rc=%d\n",
 		       panel->name, rc);
+	else
+		panel->doze_status = true;
 
 exit:
 	mutex_unlock(&panel->panel_lock);
@@ -4671,6 +4673,8 @@ int dsi_panel_set_lp2(struct dsi_panel *panel)
 	if (rc)
 		pr_err("[%s] unable to enable doze mode, rc=%d\n",
 		       panel->name, rc);
+	else
+		panel->doze_status = true;
 
 exit:
 	mutex_unlock(&panel->panel_lock);
@@ -4710,6 +4714,9 @@ int dsi_panel_set_nolp(struct dsi_panel *panel)
 			pr_err("[%s] unable to restore HBM mode, rc=%d\n",
 			       panel->name, rc);
 	}
+
+	panel->doze_status = false;
+
 exit:
 	mutex_unlock(&panel->panel_lock);
 	return rc;
