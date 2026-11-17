@@ -348,6 +348,7 @@ struct fts_ts_info {
 	struct completion tp_reset_completion;
 	atomic_t system_is_resetting;
 	unsigned int fod_status;
+	bool aod_status;
 	unsigned int fod_overlap;
 	unsigned long fod_id;
 	unsigned long fod_x;

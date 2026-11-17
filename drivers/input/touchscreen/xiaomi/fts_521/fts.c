@@ -5854,6 +5854,7 @@ static int fts_drm_state_chg_callback(struct notifier_block *nb,
 					 "LP");
 
 			flush_workqueue(info->event_wq);
+			info->aod_status = true;
 			queue_work(info->event_wq, &info->suspend_work);
 		} else if (val == MSM_DRM_EVENT_BLANK &&
 			   blank == MSM_DRM_BLANK_UNBLANK) {
@@ -5863,6 +5864,7 @@ static int fts_drm_state_chg_callback(struct notifier_block *nb,
 			logError(1, "%s %s: FB_BLANK_UNBLANK\n", tag, __func__);
 
 			flush_workqueue(info->event_wq);
+			info->aod_status = false;
 			queue_work(info->event_wq, &info->resume_work);
 		}
 	}
