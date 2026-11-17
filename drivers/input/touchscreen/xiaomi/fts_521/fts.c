@@ -2594,8 +2594,6 @@ static ssize_t fts_fod_status_store(struct kobject *kobj,
 {
 	int res = 0;
 	u8 gesture_cmd[6] = { 0xA2, 0x03, 0x20, 0x00, 0x00, 0x01 };
-	u8 single_only_cmd[4] = { 0xC0, 0x02, 0x00, 0x00 };
-	u8 single_double_cmd[4] = { 0xC0, 0x02, 0x01, 0x1E };
 
 	logError(1, " %s %s buf:%c,count:%zu\n", tag, __func__, buf[0], count);
 	sscanf(buf, "%u", &fts_info->fod_status);
@@ -2614,33 +2612,6 @@ static ssize_t fts_fod_status_store(struct kobject *kobj,
 					"%s %s: enter gesture and longpress failed! ERROR %08X recovery in senseOff...\n",
 					tag, __func__, res);
 
-			if (fts_info->sensor_sleep) {
-				logError(
-					1,
-					" %s %s set fod cmd in sensor off status\n",
-					tag, __func__);
-				res = setScanMode(SCAN_MODE_LOW_POWER, 0);
-				if (fts_info->gesture_enabled == 1) {
-					res = fts_write_dma_safe(
-						single_double_cmd,
-						ARRAY_SIZE(single_double_cmd));
-					if (res < OK)
-						logError(
-							1,
-							"%s %s: set single and double tap delay time failed! ERROR %08X\n",
-							tag, __func__, res);
-				} else {
-					res = fts_write_dma_safe(
-						single_only_cmd,
-						ARRAY_SIZE(single_only_cmd));
-					if (res < OK)
-						logError(
-							1,
-							"%s %s: set single only delay time failed! ERROR %08X\n",
-							tag, __func__, res);
-				}
-			}
-			fts_enableInterrupt();
 			fts_info->fod_status_set = true;
 		}
 	}
@@ -3818,7 +3789,8 @@ static void fts_gesture_event_handler(struct fts_ts_info *info,
 	    event[1] == EVT_TYPE_USER_GESTURE) {
 		needCoords = 1;
 #ifdef CONFIG_FTS_FOD_AREA_REPORT
-		if (event[2] == GEST_ID_LONG_PRESS && info->fod_status) {
+		if (event[2] == GEST_ID_LONG_PRESS &&
+		    (info->fod_status || info->aod_status)) {
 			touch_area = (event[9] << 8) | (event[8]);
 			fod_overlap = (event[11] << 8) | (event[10]);
 			if ((!info->sensor_sleep &&
@@ -3910,7 +3882,8 @@ static void fts_gesture_event_handler(struct fts_ts_info *info,
 				}
 			}
 			goto gesture_done;
-		} else if (event[2] == GEST_ID_SINGTAP && info->fod_status) {
+		} else if (event[2] == GEST_ID_SINGTAP &&
+			   (info->fod_status || info->aod_status)) {
 			input_report_key(info->input_dev, KEY_GOTO, 1);
 			input_sync(info->input_dev);
 			input_report_key(info->input_dev, KEY_GOTO, 0);
@@ -4824,7 +4797,7 @@ static int fts_mode_handler(struct fts_ts_info *info, int force)
 		logError(0, "%s %s: Screen OFF... \n", tag, __func__);
 
 #ifdef CONFIG_FTS_FOD_AREA_REPORT
-		if (info->fod_status) {
+		if (info->aod_status) {
 			logError(1, "%s %s: Sense OFF by FOD \n", tag,
 				 __func__);
 			logError(1, "%s %s,send long press and gesture cmd\n",
@@ -5811,7 +5784,7 @@ static void fts_suspend_work(struct work_struct *work)
 
 	info->sensor_sleep = true;
 
-	if (info->gesture_enabled || info->fod_status)
+	if (info->gesture_enabled || info->aod_status)
 		fts_enableInterrupt();
 #ifdef CONFIG_FTS_TOUCH_COUNT_DUMP
 	sysfs_notify(&fts_info->fts_touch_dev->kobj, NULL,
