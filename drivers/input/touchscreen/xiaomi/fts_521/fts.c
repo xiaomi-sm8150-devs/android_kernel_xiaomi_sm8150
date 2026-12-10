@@ -183,6 +183,14 @@ void release_all_touches(struct fts_ts_info *info)
 	info->touch_id = 0;
 	info->touch_skip = 0;
 	info->fod_id = 0;
+#if defined(CONFIG_TOUCHSCREEN_COMMON) && defined(CONFIG_FTS_FOD_AREA_REPORT)
+	if (info->fod_x || info->fod_y) {
+		info->fod_x = 0;
+		info->fod_y = 0;
+		info->fod_pressed = false;
+		tp_common_notify_fp_state();
+	}
+#endif
 #ifdef STYLUS_MODE
 	info->stylus_id = 0;
 #endif
@@ -2625,6 +2633,18 @@ static struct tp_common_ops fod_status_ops = {
 	.show = fts_fod_status_show,
 	.store = fts_fod_status_store,
 };
+
+static ssize_t fts_fp_state_show(struct kobject *kobj,
+				 struct kobj_attribute *attr, char *buf)
+{
+	return snprintf(buf, PAGE_SIZE, "%d,%d,%d\n", fts_info->fod_x,
+			fts_info->fod_y, fts_info->fod_x || fts_info->fod_y);
+}
+
+static struct tp_common_ops fp_state_ops = {
+	.show = fts_fp_state_show,
+	.store = NULL,
+};
 #endif
 
 #ifdef CONFIG_FTS_FOD_AREA_REPORT
@@ -3289,6 +3309,14 @@ static void fts_enter_pointer_event_handler(struct fts_ts_info *info,
 		input_report_key(info->input_dev, KEY_INFO, 0);
 		info->fod_coordinate_update = false;
 		info->fod_overlap = 0;
+#ifdef CONFIG_TOUCHSCREEN_COMMON
+		info->fod_x = 0;
+		info->fod_y = 0;
+		if (info->fod_pressed) {
+			info->fod_pressed = false;
+			tp_common_notify_fp_state();
+		}
+#endif
 		logError(1, "%s  %s :  FOD Release :%d\n", tag, __func__,
 			 touchId);
 		__clear_bit(touchId, &info->sleep_finger);
@@ -3407,6 +3435,12 @@ static void fts_leave_pointer_event_handler(struct fts_ts_info *info,
 		input_report_key(info->input_dev, BTN_INFO, 0);
 		input_report_key(info->input_dev, KEY_INFO, 0);
 		info->fod_coordinate_update = false;
+#ifdef CONFIG_TOUCHSCREEN_COMMON
+		info->fod_x = 0;
+		info->fod_y = 0;
+		info->fod_pressed = false;
+		tp_common_notify_fp_state();
+#endif
 	}
 #endif
 	input_mt_report_slot_state(info->input_dev, tool, 0);
@@ -3417,6 +3451,13 @@ static void fts_leave_pointer_event_handler(struct fts_ts_info *info,
 #ifdef CONFIG_FTS_FOD_AREA_REPORT
 		info->fod_pressed = false;
 		info->fod_overlap = 0;
+#ifdef CONFIG_TOUCHSCREEN_COMMON
+		if (info->fod_x || info->fod_y) {
+			info->fod_x = 0;
+			info->fod_y = 0;
+			tp_common_notify_fp_state();
+		}
+#endif
 		input_report_key(info->input_dev, BTN_INFO, 0);
 		input_report_key(info->input_dev, KEY_INFO, 0);
 		finger_report_flag = false;
@@ -3778,6 +3819,9 @@ static void fts_gesture_event_handler(struct fts_ts_info *info,
 	int fod_id = 0;
 	int x = (event[4] << 8) | (event[3]);
 	int y = (event[6] << 8) | (event[5]);
+#ifdef CONFIG_TOUCHSCREEN_COMMON
+	bool was_pressed = false;
+#endif
 #endif
 
 	logError(
@@ -3809,6 +3853,9 @@ static void fts_gesture_event_handler(struct fts_ts_info *info,
 				if ((info->sensor_sleep &&
 				     !info->sleep_finger) ||
 				    !info->sensor_sleep) {
+#ifdef CONFIG_TOUCHSCREEN_COMMON
+					was_pressed = info->fod_pressed;
+#endif
 					info->fod_pressed = true;
 					input_report_key(info->input_dev,
 							 BTN_INFO, 1);
@@ -3842,6 +3889,10 @@ static void fts_gesture_event_handler(struct fts_ts_info *info,
 							info->input_dev,
 							BTN_TOOL_FINGER, 1);
 						if (info->sensor_sleep) {
+#ifdef CONFIG_TOUCHSCREEN_COMMON
+							info->fod_x = x;
+							info->fod_y = y;
+#endif
 							input_report_abs(
 								info->input_dev,
 								ABS_MT_POSITION_X,
@@ -3879,6 +3930,11 @@ static void fts_gesture_event_handler(struct fts_ts_info *info,
 							fod_overlap);
 					}
 					input_sync(info->input_dev);
+#ifdef CONFIG_TOUCHSCREEN_COMMON
+					if (!was_pressed) {
+						tp_common_notify_fp_state();
+					}
+#endif
 				}
 			}
 			goto gesture_done;
@@ -7363,6 +7419,12 @@ static int fts_probe(struct spi_device *client)
 	retval = tp_common_set_fod_status_ops(&fod_status_ops);
 	if (retval < 0) {
 		logError(1, "%s %s: Failed to create fod_status node err=%d\n",
+			 tag, __func__, retval);
+	}
+
+	retval = tp_common_set_fp_state_ops(&fp_state_ops);
+	if (retval < 0) {
+		logError(1, "%s %s: Failed to create fp_state node err=%d\n",
 			 tag, __func__, retval);
 	}
 #endif
