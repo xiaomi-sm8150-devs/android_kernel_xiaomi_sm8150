@@ -765,7 +765,7 @@ static ssize_t double_tap_store(struct kobject *kobj,
 
 	goodix_core_data->double_wakeup = !!val;
 	goodix_core_data->gesture_enabled = goodix_core_data->double_wakeup ||
-					    goodix_core_data->fod_status;
+					    goodix_core_data->aod_status;
 
 	return count;
 }
@@ -1337,10 +1337,6 @@ static ssize_t gtp_fod_status_store(struct kobject *kobj,
 {
 	sscanf(buf, "%u", &goodix_core_data->fod_status);
 
-	goodix_core_data->gesture_enabled = goodix_core_data->double_wakeup ||
-					    goodix_core_data->fod_status;
-	goodix_check_gesture_stat(!!goodix_core_data->fod_status);
-
 	return count;
 }
 
@@ -1372,7 +1368,7 @@ static void goodix_switch_mode_work(struct work_struct *work)
 	if (value >= INPUT_EVENT_WAKUP_MODE_OFF &&
 	    value <= INPUT_EVENT_WAKUP_MODE_ON) {
 		info->double_wakeup = value - INPUT_EVENT_WAKUP_MODE_OFF;
-		info->gesture_enabled = info->double_wakeup || info->fod_status;
+		info->gesture_enabled = info->double_wakeup || info->aod_status;
 		/*goodix_gesture_enable(!!info->gesture_enabled);*/
 #ifdef CONFIG_GOODIX_HWINFO
 		snprintf(ch, sizeof(ch), "%s",
@@ -1737,13 +1733,13 @@ int goodix_ts_suspend(struct goodix_ts_core *core_data)
 							      ext_module);
 			if (r == EVT_CANCEL_SUSPEND) {
 				if (core_data->double_wakeup &&
-				    core_data->fod_status) {
+				    core_data->aod_status) {
 					atomic_set(&core_data->suspend_stat,
 						   TP_GESTURE_DBCLK_FOD);
 				} else if (core_data->double_wakeup) {
 					atomic_set(&core_data->suspend_stat,
 						   TP_GESTURE_DBCLK);
-				} else if (core_data->fod_status) {
+				} else if (core_data->aod_status) {
 					atomic_set(&core_data->suspend_stat,
 						   TP_GESTURE_FOD);
 				}
@@ -1920,7 +1916,7 @@ static int goodix_bl_state_chg_callback(struct notifier_block *nb,
 		ts_info("%s val:%lu, blank:%u\n", __func__, val, blank);
 		if (blank == BACKLIGHT_OFF &&
 		    (atomic_read(&core_data->suspend_stat) &&
-		     core_data->fod_status)) {
+		     core_data->aod_status)) {
 			ts_info("%s BACKLIGHT OFF, disable irq\n", __func__);
 			goodix_ts_irq_enable(core_data, false);
 		} else
@@ -1958,6 +1954,9 @@ int goodix_ts_fb_notifier_callback(struct notifier_block *self,
 				blank == MSM_DRM_BLANK_POWERDOWN ? "blank" :
 								   "doze");
 			core_data->aod_status = 1;
+			core_data->gesture_enabled = core_data->double_wakeup ||
+						     core_data->aod_status;
+			goodix_check_gesture_stat(!!core_data->aod_status);
 			queue_work(core_data->event_wq,
 				   &core_data->suspend_work);
 		} else if (event == MSM_DRM_EVENT_BLANK &&
@@ -1967,6 +1966,9 @@ int goodix_ts_fb_notifier_callback(struct notifier_block *self,
 				atomic_read(&core_data->suspend_stat));
 			ts_info("touchpanel resume");
 			core_data->aod_status = 0;
+			core_data->gesture_enabled = core_data->double_wakeup ||
+						     core_data->aod_status;
+			goodix_check_gesture_stat(!!core_data->aod_status);
 			queue_work(core_data->event_wq,
 				   &core_data->resume_work);
 		}
