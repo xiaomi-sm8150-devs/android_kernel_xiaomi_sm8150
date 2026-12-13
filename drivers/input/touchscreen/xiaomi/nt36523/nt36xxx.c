@@ -1311,11 +1311,13 @@ static int32_t nvt_parse_dt(struct device *dev)
 		/* Optional, loaded while the pen input is enabled */
 		if (!of_property_read_string(temp, "novatek,pen-fw-name",
 					     &config_info->nvt_pen_fw_name))
-			NVT_LOG("pen_fw_name: %s", config_info->nvt_pen_fw_name);
+			NVT_LOG("pen_fw_name: %s",
+				config_info->nvt_pen_fw_name);
 
 		if (!of_property_read_string(temp, "novatek,pen-mp-name",
 					     &config_info->nvt_pen_mp_name))
-			NVT_LOG("pen_mp_name: %s", config_info->nvt_pen_mp_name);
+			NVT_LOG("pen_mp_name: %s",
+				config_info->nvt_pen_mp_name);
 
 		config_info++;
 	}
