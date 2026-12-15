@@ -531,7 +531,7 @@ static void keyboard_resume_work(struct work_struct *work)
 static void keyboard_suspend_work(struct work_struct *work)
 {
 	struct xiaomi_keyboard_data *mdata =
-		container_of(work, struct xiaomi_keyboard_data, resume_work);
+		container_of(work, struct xiaomi_keyboard_data, suspend_work);
 	xiaomi_keyboard_suspend(&mdata->pdev->dev);
 }
 
