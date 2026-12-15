@@ -59,7 +59,7 @@ struct xiaomi_priv {
 	spinlock_t query_lock;
 	enum xiaomi_query_type query_type;
 	bool query_connected;
-	bool query_has_touchpad;
+	struct xiaomi_kb_version query_version;
 	struct completion query_done;
 };
 
@@ -96,7 +96,7 @@ static int xiaomi_raw_event(struct hid_device *hdev, struct hid_report *report,
 		break;
 	case XIAOMI_QUERY_VERSION:
 		if (!xiaomi_kb_parse_kb_version(data, size, &ver)) {
-			priv->query_has_touchpad = ver.has_touchpad;
+			priv->query_version = ver;
 			priv->query_type = XIAOMI_QUERY_NONE;
 			complete(&priv->query_done);
 		}
@@ -150,6 +150,20 @@ out:
 	return ret;
 }
 
+static const char *xiaomi_kb_type_str(enum xiaomi_kb_type type)
+{
+	switch (type) {
+	case XIAOMI_KB_TYPE_HIGH_OLD:
+		return "high-old";
+	case XIAOMI_KB_TYPE_LOW:
+		return "low";
+	case XIAOMI_KB_TYPE_HIGH:
+		return "high";
+	default:
+		return "unknown";
+	}
+}
+
 static int xiaomi_query(struct xiaomi_priv *priv, bool *state)
 {
 	struct hid_device *hdev = priv->hdev;
@@ -179,7 +193,15 @@ static int xiaomi_query(struct xiaomi_priv *priv, bool *state)
 		len = xiaomi_kb_build_get_kb_version(cmd, sizeof(cmd));
 		if (len > 0 &&
 		    !xiaomi_send_query(priv, XIAOMI_QUERY_VERSION, cmd, len)) {
-			has_touchpad = priv->query_has_touchpad;
+			has_touchpad = priv->query_version.has_touchpad;
+			hid_info(
+				hdev,
+				"keyboard version: %04x, wireless: %04x, type: %s (%d), touchpad: %s\n",
+				priv->query_version.kb_version,
+				priv->query_version.wl_version,
+				xiaomi_kb_type_str(priv->query_version.kb_type),
+				priv->query_version.kb_type,
+				has_touchpad ? "yes" : "no");
 		} else {
 			hid_warn(
 				hdev,
