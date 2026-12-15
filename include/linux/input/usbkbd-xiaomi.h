@@ -6,6 +6,9 @@
  * the Free Software Foundation.
  */
 
+#ifndef _LINUX_INPUT_USBKEYBOARD_XIAOMI_H
+#define _LINUX_INPUT_USBKEYBOARD_XIAOMI_H
+
 #include <linux/types.h>
 #include <linux/errno.h>
 
@@ -18,3 +21,5 @@ static inline void xiaomi_keyboard_connection_change(bool connected) { }
 static inline int xiaomi_keyboard_connection_query(bool *connected) { return -ENODEV; }
 static inline void xiaomi_keyboard_request_query(void) { }
 #endif
+
+#endif /* _LINUX_INPUT_USBKEYBOARD_XIAOMI_H */
