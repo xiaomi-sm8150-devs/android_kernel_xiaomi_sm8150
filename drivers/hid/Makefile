@@ -118,6 +118,7 @@ obj-$(CONFIG_HID_WIIMOTE)	+= hid-wiimote.o
 obj-$(CONFIG_HID_SENSOR_HUB)	+= hid-sensor-hub.o
 obj-$(CONFIG_HID_SENSOR_CUSTOM_SENSOR)	+= hid-sensor-custom.o
 
+hid-xiaomi-y := hid-xiaomi-core.o hid-xiaomi-protocol.o
 obj-$(CONFIG_XIAOMI_KEYBOARD)	+= hid-xiaomi.o
 
 obj-$(CONFIG_USB_HID)		+= usbhid/
