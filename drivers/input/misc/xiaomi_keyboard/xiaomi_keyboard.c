@@ -673,7 +673,7 @@ static int xiaomi_keyboard_probe(struct platform_device *pdev)
 	mdata->dev_pm_suspend = false;
 	mdata->keyboard_is_enable = false;
 	mdata->is_in_suspend = false;
-	mdata->connected = true;
+	mdata->connected = false;
 	mdata->user_enabled = true;
 
 	ret = sysfs_create_group(&mdata->pdev->dev.kobj,

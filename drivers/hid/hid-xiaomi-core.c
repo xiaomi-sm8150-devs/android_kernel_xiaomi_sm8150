@@ -63,8 +63,8 @@ struct xiaomi_priv {
 static struct list_head instances = LIST_HEAD_INIT(instances);
 static DEFINE_MUTEX(instances_lock);
 
-// Keyboard connection status, true by default
-static bool connected = true;
+// Keyboard connection status, false by default
+static bool connected;
 
 static int xiaomi_raw_event(struct hid_device *hdev, struct hid_report *report,
 			    u8 *data, int size)
