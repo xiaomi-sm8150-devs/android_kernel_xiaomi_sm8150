@@ -38,6 +38,7 @@
 enum xiaomi_query_type {
 	XIAOMI_QUERY_NONE = 0,
 	XIAOMI_QUERY_CONNECT,
+	XIAOMI_QUERY_VERSION,
 };
 
 struct xiaomi_priv {
@@ -51,11 +52,14 @@ struct xiaomi_priv {
 	struct workqueue_struct *connection_wq;
 	struct delayed_work connection_work;
 
+	bool is_touchpad;
+
 	// Vendor interface, used for connection queries and never stopped
 	bool query_capable;
 	spinlock_t query_lock;
 	enum xiaomi_query_type query_type;
 	bool query_connected;
+	bool query_has_touchpad;
 	struct completion query_done;
 };
 
@@ -66,11 +70,15 @@ static DEFINE_MUTEX(instances_lock);
 // Keyboard connection status, false by default
 static bool connected;
 
+// Whether the keyboard has a touchpad, false by default
+static bool has_touchpad;
+
 static int xiaomi_raw_event(struct hid_device *hdev, struct hid_report *report,
 			    u8 *data, int size)
 {
 	struct xiaomi_priv *priv = hid_get_drvdata(hdev);
 	struct xiaomi_kb_connect_state conn;
+	struct xiaomi_kb_version ver;
 	unsigned long flags;
 
 	if (!priv->query_capable)
@@ -82,6 +90,13 @@ static int xiaomi_raw_event(struct hid_device *hdev, struct hid_report *report,
 		if (!xiaomi_kb_parse_connect_state(data, size, &conn)) {
 			priv->query_connected =
 				(conn.result == XIAOMI_KB_CONN_CONNECTED);
+			priv->query_type = XIAOMI_QUERY_NONE;
+			complete(&priv->query_done);
+		}
+		break;
+	case XIAOMI_QUERY_VERSION:
+		if (!xiaomi_kb_parse_kb_version(data, size, &ver)) {
+			priv->query_has_touchpad = ver.has_touchpad;
 			priv->query_type = XIAOMI_QUERY_NONE;
 			complete(&priv->query_done);
 		}
@@ -159,6 +174,21 @@ static int xiaomi_query(struct xiaomi_priv *priv, bool *state)
 	}
 
 	*state = priv->query_connected;
+
+	if (*state) {
+		len = xiaomi_kb_build_get_kb_version(cmd, sizeof(cmd));
+		if (len > 0 &&
+		    !xiaomi_send_query(priv, XIAOMI_QUERY_VERSION, cmd, len)) {
+			has_touchpad = priv->query_has_touchpad;
+		} else {
+			hid_warn(
+				hdev,
+				"keyboard version query failed, assuming no touchpad\n");
+			has_touchpad = false;
+		}
+	} else {
+		has_touchpad = false;
+	}
 
 out_close:
 	hid_hw_close(hdev);
@@ -243,26 +273,44 @@ static void xiaomi_connection_work(struct work_struct *work)
 	struct hid_device *hdev = priv->hdev;
 
 	// Keep the vendor interface alive to be able to query the connection status
-	xiaomi_safe_toggle(hdev, priv->query_capable || connected);
+	xiaomi_safe_toggle(hdev, priv->query_capable ||
+					 (connected && (!priv->is_touchpad ||
+							has_touchpad)));
 }
 
-static int xiaomi_input_configured(struct hid_device *hdev,
-				   struct hid_input *hi)
+static int xiaomi_input_mapping(struct hid_device *hdev, struct hid_input *hi,
+				struct hid_field *field,
+				struct hid_usage *usage, unsigned long **bit,
+				int *max)
 {
-	struct input_dev *input = hi->input;
+	if (!has_touchpad) {
+		switch (field->application) {
+		case HID_GD_MOUSE:
+		case HID_GD_POINTER:
+			return -1;
+		}
 
-	// Drop EV_REL, the keyboard doesn't have a touchpad
-	__clear_bit(EV_REL, input->evbit);
+		if ((usage->hid & HID_USAGE_PAGE) == HID_UP_BUTTON) {
+			return -1;
+		}
+	}
 
 	return 0;
 }
 
 static int xiaomi_probe(struct hid_device *hdev, const struct hid_device_id *id)
 {
+	struct usb_interface *intf;
 	struct xiaomi_priv *priv;
 	int ret;
 
 	if (!hid_is_usb(hdev)) {
+		ret = -EINVAL;
+		goto err_1;
+	}
+
+	intf = to_usb_interface(hdev->dev.parent);
+	if (!intf) {
 		ret = -EINVAL;
 		goto err_1;
 	}
@@ -284,6 +332,9 @@ static int xiaomi_probe(struct hid_device *hdev, const struct hid_device_id *id)
 	priv->hdev = hdev;
 	priv->enabled = false;
 
+	// MIUI hardcodes this
+	priv->is_touchpad = (intf->cur_altsetting->desc.bInterfaceNumber == 1);
+
 	// Setup the mutex
 	mutex_init(&priv->enabled_lock);
 
@@ -301,7 +352,10 @@ static int xiaomi_probe(struct hid_device *hdev, const struct hid_device_id *id)
 	priv->query_capable = !!hdev->report_enum[HID_OUTPUT_REPORT]
 					.report_id_hash[XIAOMI_KB_REPORT_SHORT];
 
-	ret = xiaomi_safe_toggle(hdev, priv->query_capable || connected);
+	ret = xiaomi_safe_toggle(
+		hdev,
+		priv->query_capable ||
+			(connected && (!priv->is_touchpad || has_touchpad)));
 	if (ret) {
 		hid_err(hdev, "hid_hw_start failed\n");
 		goto err_3;
@@ -368,7 +422,7 @@ static struct hid_driver hid_xiaomi = {
 	.id_table = xiaomi_devices,
 	.probe = xiaomi_probe,
 	.remove = xiaomi_remove,
-	.input_configured = xiaomi_input_configured,
+	.input_mapping = xiaomi_input_mapping,
 	.raw_event = xiaomi_raw_event,
 };
 module_hid_driver(hid_xiaomi);
