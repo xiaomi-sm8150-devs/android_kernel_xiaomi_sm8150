@@ -217,7 +217,9 @@ static int xiaomi_safe_toggle(struct hid_device *hdev, bool enable)
 	}
 
 	if (enable) {
-		ret = hid_hw_start(hdev, HID_CONNECT_DEFAULT);
+		ret = hid_hw_start(hdev, priv->query_capable ?
+						 HID_CONNECT_HIDRAW :
+						 HID_CONNECT_DEFAULT);
 		if (ret) {
 			hid_err(hdev, "hid_hw_start failed\n");
 			goto done;
