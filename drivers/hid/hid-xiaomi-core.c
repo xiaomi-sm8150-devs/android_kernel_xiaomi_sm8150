@@ -243,10 +243,7 @@ static void xiaomi_connection_work(struct work_struct *work)
 	struct hid_device *hdev = priv->hdev;
 
 	// Keep the vendor interface alive to be able to query the connection status
-	if (priv->query_capable)
-		return;
-
-	xiaomi_safe_toggle(hdev, connected);
+	xiaomi_safe_toggle(hdev, priv->query_capable || connected);
 }
 
 static int xiaomi_input_configured(struct hid_device *hdev,
@@ -304,7 +301,7 @@ static int xiaomi_probe(struct hid_device *hdev, const struct hid_device_id *id)
 	priv->query_capable = !!hdev->report_enum[HID_OUTPUT_REPORT]
 					.report_id_hash[XIAOMI_KB_REPORT_SHORT];
 
-	ret = xiaomi_safe_toggle(hdev, true);
+	ret = xiaomi_safe_toggle(hdev, priv->query_capable || connected);
 	if (ret) {
 		hid_err(hdev, "hid_hw_start failed\n");
 		goto err_3;
